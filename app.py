@@ -1,162 +1,74 @@
-from flask import Flask, render_template, request, jsonify
-import requests
+import json
+import os
 from datetime import datetime
+
+import requests
+from flask import Flask, jsonify, render_template, request
+
+from data import CITIES, PRAYER_INFO, RECITERS, SURAHS, ZIKR_STEPS
 
 app = Flask(__name__)
 
-CITIES = {
-    "Москва": {"lat": 55.7558, "lon": 37.6173, "tz": "Europe/Moscow"},
-    "Санкт-Петербург": {"lat": 59.9343, "lon": 30.3351, "tz": "Europe/Moscow"},
-    "Казань": {"lat": 55.7963, "lon": 49.1088, "tz": "Europe/Moscow"},
-    "Екатеринбург": {"lat": 56.8389, "lon": 60.6057, "tz": "Asia/Yekaterinburg"},
-    "Новосибирск": {"lat": 55.0084, "lon": 82.9357, "tz": "Asia/Novosibirsk"},
-    "Красноярск": {"lat": 56.0153, "lon": 92.8932, "tz": "Asia/Krasnoyarsk"},
-    "Владивосток": {"lat": 43.1155, "lon": 131.8855, "tz": "Asia/Vladivostok"},
-    "Махачкала": {"lat": 42.9849, "lon": 47.5047, "tz": "Europe/Moscow"},
-    "Грозный": {"lat": 43.3186, "lon": 45.6981, "tz": "Europe/Moscow"},
-    "Уфа": {"lat": 54.7388, "lon": 55.9721, "tz": "Asia/Yekaterinburg"},
-}
-
 METHOD = 13
+QUESTIONS_FILE = os.path.join(os.path.dirname(__file__), 'questions.json')
 
-RECITERS = {
-    "Мишари Рашид": "https://server8.mp3quran.net/afs/",
-    "Мухаммад Аль Лухайдан": "https://server8.mp3quran.net/lhdan/",
-    "Абдул Басит": "https://server7.mp3quran.net/basit/",
-    "Абдуррахман Ас-Судайс": "https://server11.mp3quran.net/sds/"
+def load_questions():
+    with open(QUESTIONS_FILE, 'r', encoding='utf-8') as f:
+        return json.load(f)
+
+QUESTIONS = load_questions()
+
+# РУЧНАЯ ТРАНСКРИПЦИЯ ДЛЯ ПОПУЛЯРНЫХ СУР (Правильная)
+MANUAL_TRANSLIT = {
+    "1:1": "Бисмилляхир-Рахманир-Рахим",
+    "1:2": "Альхамду лилляхи Раббиль-алямин",
+    "1:3": "Ар-Рахманир-Рахим",
+    "1:4": "Малики Явмид-Дин",
+    "1:5": "Иййяка на'буду ва иййяка наста'ин",
+    "1:6": "Ихдинас-сыраталь-мустакым",
+    "1:7": "Сыратал-лязина ан'амта алейхим, гайриль-магдуби алейхим ва ляд-даллин",
+    
+    "112:1": "Куль хуваллаху ахад",
+    "112:2": "Аллахус-Самад",
+    "112:3": "Лям йалид ва лям йуляд",
+    "112:4": "Ва лям йакул ляху куфуван ахад",
+    
+    "113:1": "Куль а'узу би Раббиль-фаляк",
+    "113:2": "Мин шарри ма халяк",
+    "113:3": "Ва мин шарри гасикын иза вакаб",
+    "113:4": "Ва мин шаррин-наффасати филь-укад",
+    "113:5": "Ва мин шарри хасидин иза хасад",
+    
+    "114:1": "Куль а'узу би Раббин-нас",
+    "114:2": "Маликин-нас",
+    "114:3": "Иляхир-нас",
+    "114:4": "Мин шарриль-васвасиль-ханнас",
+    "114:5": "Аллязи йувасвису фи судурин-нас",
+    "114:6": "Миналь-джиннати ван-нас"
 }
 
-PRAYER_INFO = {
-    "Фаджр": "Утренний намаз. Совершается до восхода солнца. Состоит из 2 ракатов сунны и 2 ракатов фарда.",
-    "Зухр": "Полуденный намаз. Совершается после того, как солнце минует зенит. Состоит из 4 ракатов сунны, 4 ракатов фарда.",
-    "Аср": "Послеполуденный намаз. Состоит из 4 ракатов сунны и 4 ракатов фарда.",
-    "Магриб": "Вечерний намаз. Совершается сразу после заката солнца. Состоит из 3 ракатов фарда и 2 ракатов сунны.",
-    "Иша": "Ночной намаз. Состоит из 4 ракатов сунны и 4 ракатов фарда."
-}
-
-# === СЦЕНАРИЙ ЗИКРА ===
-ZIKR_STEPS = [
-    {
-        "id": "astagfirullah",
-        "arabic": "أَسْتَغْفِرُ اللَّهَ",
-        "transcription": "АстагфируЛлах",
-        "translate": "«О Аллах, прости»",
-        "is_counter": False
-    },
-    {
-        "id": "salam",
-        "arabic": "اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ",
-        "transcription": "Аллахума анта Салям ва минка салям табаракта йа заль джаляли ва икрам",
-        "translate": "«О Аллах, Ты Пречистый и от Тебя исходит мир, благословен Ты, о Обладающий величием и великодушием!»",
-        "is_counter": False
-    },
-    {
-        "id": "ayat_kursi",
-        "arabic": "اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ",
-        "transcription": "Аллаху ля иляха илля хуваль-хайюль-кайюм. Ля таъхузуху синатун ва ля наум. Ляху ма фис-самавати ва ма филь-ард. Ман зал-лязи яшфау индаху илля би изних. Яъляму ма байна айдихим ва ма хальфахум. Ва ля юхитуна би шайим мин илмихи илля би ма шаа. Васиа курсийюхус-самавати валь-ард. Ва ля яудуху хифзухума. Ва хуваль-алийюль-азым.",
-        "translate": "«Аллах — нет божества, кроме Него, Живого, Поддерживающего жизнь. Им не овладевают ни дремота, ни сон. Ему принадлежит то, что на небесах, и то, что на земле. Кто станет заступаться перед Ним без Его дозволения? Он знает их будущее и прошлое. Они постигают из Его знания лишь то, что Он пожелает. Его Престол (Курси) объемлет небеса и землю, и Он не тяготится их охраной. Он — Возвышенный, Великий» (2:255)",
-        "is_counter": False
-    },
-    {
-        "id": "subhanallah",
-        "arabic": "سُبْحَانَ اللَّهِ",
-        "transcription": "СубханаЛлах",
-        "translate": "«Пречист Аллах от всех недостатков»",
-        "is_counter": True,
-        "target": 33
-    },
-    {
-        "id": "alhamdulillah",
-        "arabic": "الْحَمْدُ لِلَّهِ",
-        "transcription": "АльхамдулиЛлях",
-        "translate": "«Хвала и благодарность только Аллаху»",
-        "is_counter": True,
-        "target": 33
-    },
-    {
-        "id": "allahuakbar",
-        "arabic": "اللَّهُ أَكْبَرُ",
-        "transcription": "Аллаху Акбар",
-        "translate": "«Аллах превыше всех и всего»",
-        "is_counter": True,
-        "target": 33
-    },
-    {
-        "id": "lailahaillallah",
-        "arabic": "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
-        "transcription": "Ля иляха илля Ллах вахдаху ля шарикя лях, ляхуль-мульку ва ляху-ль хамд. Ва-хуа аля кулли шейин къадир",
-        "translate": "«Нет Бога, кроме Аллаха, у Которого нет сотоварищей! Ему принадлежит власть и Ему хвала! И Он над всем могущественен»",
-        "is_counter": False
-    }
-]
-
-QUESTIONS = [
-    {"q": "Сколько сур в Коране?", "options": ["100", "114", "120", "99"], "a": 1},
-    {"q": "В каком городе родился Пророк Мухаммад ﷺ?", "options": ["Медина", "Мекка", "Иерусалим", "Таиф"], "a": 1},
-    {"q": "Сколько столпов в Исламе?", "options": ["3", "4", "5", "6"], "a": 2},
-    {"q": "Как называется ночной намаз?", "options": ["Фаджр", "Зухр", "Магриб", "Иша"], "a": 3},
-    {"q": "В каком месяце мусульмане соблюдают пост?", "options": ["Раджаб", "Рамадан", "Шавваль", "Зуль-Хиджа"], "a": 1},
-    {"q": "Кто первый принял Ислам из мужчин?", "options": ["Умар", "Абу Бакр", "Усман", "Али"], "a": 1},
-    {"q": "Как называется направление на Мекку?", "options": ["Кибла", "Михраб", "Минарет", "Минбар"], "a": 0},
-    {"q": "Сколько раз в день мусульмане совершают намаз?", "options": ["3", "4", "5", "7"], "a": 2},
-    {"q": "Какая самая длинная сура в Коране?", "options": ["Аль-Фатиха", "Аль-Бакара", "Али Имран", "Ан-Ниса"], "a": 1},
-    {"q": "Как называется праздник после Рамадана?", "options": ["Курбан-байрам", "Ураза-байрам", "Мавлид", "Ашура"], "a": 1}
-]
-
-SURAHS = [
-    (1, "Аль-Фатиха", 7), (2, "Аль-Бакара", 286), (3, "Али Имран", 200),
-    (4, "Ан-Ниса", 176), (5, "Аль-Маида", 120), (6, "Аль-Анам", 165),
-    (7, "Аль-Араф", 206), (8, "Аль-Анфаль", 75), (9, "Ат-Тауба", 129),
-    (10, "Юнус", 109), (11, "Худ", 123), (12, "Юсуф", 111), (13, "Ар-Рад", 43),
-    (14, "Ибрахим", 52), (15, "Аль-Хиджр", 99), (16, "Ан-Нахль", 128),
-    (17, "Аль-Исра", 111), (18, "Аль-Кахф", 110), (19, "Марьям", 98),
-    (20, "Та Ха", 135), (21, "Аль-Анбия", 112), (22, "Аль-Хадж", 78),
-    (23, "Аль-Муминун", 118), (24, "Ан-Нур", 64), (25, "Аль-Фуркан", 77),
-    (26, "Аш-Шуара", 227), (27, "Ан-Намль", 93), (28, "Аль-Касас", 88),
-    (29, "Аль-Анкабут", 69), (30, "Ар-Рум", 60), (31, "Лукман", 34),
-    (32, "Ас-Саджда", 30), (33, "Аль-Ахзаб", 73), (34, "Саба", 54),
-    (35, "Фатыр", 45), (36, "Йа Син", 83), (37, "Ас-Саффат", 182),
-    (38, "Сад", 88), (39, "Аз-Зумар", 75), (40, "Гафир", 85),
-    (41, "Фуссылят", 54), (42, "Аш-Шура", 53), (43, "Аз-Зухруф", 89),
-    (44, "Ад-Духан", 59), (45, "Аль-Джасия", 37), (46, "Аль-Ахкаф", 35),
-    (47, "Мухаммад", 38), (48, "Аль-Фатх", 29), (49, "Аль-Худжурат", 18),
-    (50, "Каф", 45), (51, "Аз-Зарият", 60), (52, "Ат-Тур", 49),
-    (53, "Ан-Наджм", 62), (54, "Аль-Камар", 55), (55, "Ар-Рахман", 78),
-    (56, "Аль-Вакиа", 96), (57, "Аль-Хадид", 29), (58, "Аль-Муджадала", 22),
-    (59, "Аль-Хашр", 24), (60, "Аль-Мумтахана", 13), (61, "Ас-Сафф", 14),
-    (62, "Аль-Джумуа", 11), (63, "Аль-Мунафикун", 11), (64, "Ат-Тагабун", 18),
-    (65, "Ат-Талак", 12), (66, "Ат-Тахрим", 12), (67, "Аль-Мульк", 30),
-    (68, "Аль-Калям", 52), (69, "Аль-Хакка", 52), (70, "Аль-Мааридж", 44),
-    (71, "Нух", 28), (72, "Аль-Джинн", 28), (73, "Аль-Муззаммиль", 20),
-    (74, "Аль-Муддассир", 56), (75, "Аль-Кияма", 40), (76, "Аль-Инсан", 31),
-    (77, "Аль-Мурсалят", 50), (78, "Ан-Наба", 40), (79, "Ан-Назиат", 46),
-    (80, "Абаса", 42), (81, "Ат-Таквир", 29), (82, "Аль-Инфитар", 19),
-    (83, "Аль-Мутаффифин", 36), (84, "Аль-Иншикак", 25), (85, "Аль-Бурудж", 22),
-    (86, "Ат-Тарик", 17), (87, "Аль-Аля", 19), (88, "Аль-Гашия", 26),
-    (89, "Аль-Фаджр", 30), (90, "Аль-Балад", 20), (91, "Аш-Шамс", 15),
-    (92, "Аль-Лейл", 21), (93, "Ад-Духа", 11), (94, "Аш-Шарх", 8),
-    (95, "Ат-Тин", 8), (96, "Аль-Аляк", 19), (97, "Аль-Кадр", 5),
-    (98, "Аль-Баййина", 8), (99, "Аз-Зальзаля", 8), (100, "Аль-Адийят", 11),
-    (101, "Аль-Кариа", 11), (102, "Ат-Такасур", 8), (103, "Аль-Аср", 3),
-    (104, "Аль-Хумаза", 9), (105, "Аль-Филь", 5), (106, "Курайш", 4),
-    (107, "Аль-Маун", 7), (108, "Аль-Каусар", 3), (109, "Аль-Кафирун", 6),
-    (110, "Ан-Наср", 3), (111, "Аль-Масад", 5), (112, "Аль-Ихляс", 4),
-    (113, "Аль-Фаляк", 5), (114, "Ан-Нас", 6),
-]
-
-def get_prayer_times(city):
-    info = CITIES[city]
+def get_prayer_times(city_name):
+    city_info = CITIES[city_name]
     today = datetime.now().strftime("%d-%m-%Y")
+    
     url = (
         f"https://api.aladhan.com/v1/timings/{today}"
-        f"?latitude={info['lat']}&longitude={info['lon']}"
-        f"&method={METHOD}&timezonestring={info['tz']}"
+        f"?latitude={city_info['lat']}&longitude={city_info['lon']}"
+        f"&method={METHOD}&timezonestring={city_info['tz']}"
     )
-    resp = requests.get(url).json()
-    timings = resp["data"]["timings"]
+    
+    response = requests.get(url).json()
+    timings = response["data"]["timings"]
+    
     return {
-        "Фаджр": timings["Fajr"], "Зухр": timings["Dhuhr"],
-        "Аср": timings["Asr"], "Магриб": timings["Maghrib"], "Иша": timings["Isha"],
+        "Фаджр": {
+            "start": timings["Fajr"],
+            "end": timings["Sunrise"]
+        },
+        "Зухр": timings["Dhuhr"],
+        "Аср": timings["Asr"],
+        "Магриб": timings["Maghrib"],
+        "Иша": timings["Isha"],
     }
 
 @app.route('/')
@@ -164,45 +76,70 @@ def index():
     city = request.args.get('city', 'Москва')
     if city not in CITIES:
         city = 'Москва'
+        
     times = get_prayer_times(city)
-    return render_template('index.html', times=times, cities=list(CITIES.keys()), current_city=city, surahs=SURAHS, reciters=list(RECITERS.keys()), prayer_info=PRAYER_INFO, zikr_steps=ZIKR_STEPS, questions=QUESTIONS)
+    
+    return render_template(
+        'index.html',
+        times=times,
+        cities=list(CITIES.keys()),
+        current_city=city,
+        surahs=SURAHS,
+        reciters=list(RECITERS.keys()),
+        prayer_info=PRAYER_INFO,
+        zikr_steps=ZIKR_STEPS,
+        questions=QUESTIONS
+    )
 
 @app.route('/audio/<int:surah_num>')
 def audio(surah_num):
-    reciter = request.args.get('reciter', 'Мишари Рашид')
-    base_url = RECITERS.get(reciter, RECITERS["Мишари Рашид"])
+    reciter = request.args.get('reciter', 'Мухаммад Аль Лухайдан')
+    base_url = RECITERS.get(reciter, RECITERS["Мухаммад Аль Лухайдан"])
     url = f"{base_url}{surah_num:03d}.mp3"
     return {"url": url}
 
 @app.route('/surah/<int:surah_num>')
 def surah_text(surah_num):
-    url = f"https://api.alquran.cloud/v1/surah/{surah_num}/editions/quran-uthmani,ru.kuliev"
-    resp = requests.get(url).json()
+    # Запрашиваем арабский, русский перевод и английскую транскрипцию
+    url = f"https://api.alquran.cloud/v1/surah/{surah_num}/editions/quran-uthmani,ru.kuliev,en.transliteration"
+    response = requests.get(url).json()
     
-    if resp.get("code") != 200:
+    if response.get("code") != 200:
         return jsonify({"error": "Не удалось загрузить суру"}), 500
     
-    data = resp["data"]
-    arabic_edition = None
-    russian_edition = None
-    for edition in data:
-        if edition["edition"]["identifier"] == "quran-uthmani":
-            arabic_edition = edition
-        elif edition["edition"]["identifier"] == "ru.kuliev":
-            russian_edition = edition
+    editions = response["data"]
+    arabic_edition = next((e for e in editions if e["edition"]["identifier"] == "quran-uthmani"), None)
+    russian_edition = next((e for e in editions if e["edition"]["identifier"] == "ru.kuliev"), None)
+    translit_edition = next((e for e in editions if e["edition"]["identifier"] == "en.transliteration"), None)
     
     if not arabic_edition or not russian_edition:
         return jsonify({"error": "Не удалось получить текст"}), 500
     
     ayahs = []
     for i, ayah in enumerate(arabic_edition["ayahs"]):
+        arabic_text = ayah["text"]
+        russian_text = russian_edition["ayahs"][i]["text"] if i < len(russian_edition["ayahs"]) else ""
+        
+        # Сначала проверяем, есть ли ручная правильная транскрипция для этого аята
+        translit_key = f"{surah_num}:{ayah['numberInSurah']}"
+        transliteration = MANUAL_TRANSLIT.get(translit_key, "")
+        
+        # Если ручной нет, берем английскую (латиницу)
+        if not transliteration and translit_edition and i < len(translit_edition["ayahs"]):
+            transliteration = translit_edition["ayahs"][i]["text"]
+
         ayahs.append({
             "number": ayah["numberInSurah"],
-            "arabic": ayah["text"],
-            "russian": russian_edition["ayahs"][i]["text"] if i < len(russian_edition["ayahs"]) else ""
+            "arabic": arabic_text,
+            "russian": russian_text,
+            "transliteration": transliteration
         })
     
-    return jsonify({"name": arabic_edition["name"], "englishName": arabic_edition["englishName"], "ayahs": ayahs})
+    return jsonify({
+        "name": arabic_edition["name"],
+        "englishName": arabic_edition["englishName"],
+        "ayahs": ayahs
+    })
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)

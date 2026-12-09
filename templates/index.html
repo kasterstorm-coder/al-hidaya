@@ -8,7 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
         body { background: #0a0a0a; color: #fff; display: flex; justify-content: center; min-height: 100vh; padding-bottom: 110px; overflow-x: hidden; }
         body::before { content: ''; position: fixed; inset: 0; background: radial-gradient(ellipse at 20% 0%, rgba(243,217,177,0.1) 0%, transparent 50%), radial-gradient(ellipse at 80% 100%, rgba(243,217,177,0.06) 0%, transparent 50%), linear-gradient(180deg, #0a0a0a 0%, #111111 100%); pointer-events: none; z-index: 0; }
         .app { width: 100%; max-width: 420px; padding: 24px 20px; position: relative; z-index: 1; }
@@ -16,6 +16,15 @@
         .page.active { display: block; animation: fadeIn 0.35s ease; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
         
+        /* Загрузка */
+        #loading-screen { position: fixed; inset: 0; background: #0a0a0a; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity 0.5s ease; }
+        #loading-screen.hidden { opacity: 0; pointer-events: none; }
+        .loading-logo { width: 100px; height: 100px; margin-bottom: 20px; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 0.8; } 50% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1); opacity: 0.8; } }
+        .loading-text { font-size: 24px; font-weight: 700; color: #f3d9b1; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+        .loading-sub { font-size: 14px; color: #777; }
+
+        /* Шапка */
         .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 10px; }
         .brand { display: flex; align-items: center; gap: 12px; flex: 1; }
         .brand-logo { width: 48px; height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
@@ -27,6 +36,7 @@
         .city-select { background: rgba(30,30,30,0.7); color: #f3d9b1; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 500; outline: none; cursor: pointer; backdrop-filter: blur(10px); transition: all 0.2s; max-width: 110px; flex-shrink: 0; }
         .city-select:hover { border-color: rgba(243,217,177,0.4); }
         
+        /* Главная карточка намаза */
         .next-card { background: linear-gradient(145deg, rgba(243,217,177,0.95) 0%, rgba(212,180,131,0.95) 100%); color: #1a1a1a; border-radius: 28px; padding: 28px; margin-bottom: 24px; position: relative; overflow: hidden; box-shadow: 0 24px 60px rgba(243,217,177,0.1), inset 0 1px 0 rgba(255,255,255,0.3); }
         .next-card::after { content: ''; position: absolute; right: -50px; top: -50px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%); pointer-events: none; }
         .next-card .label { font-size: 12px; opacity: 0.65; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; }
@@ -35,11 +45,13 @@
         .next-card .countdown { font-size: 15px; font-weight: 700; margin-top: 18px; background: rgba(26,26,26,0.15); display: inline-block; padding: 9px 20px; border-radius: 22px; position: relative; z-index: 1; backdrop-filter: blur(10px); }
         .section-title { font-size: 14px; font-weight: 600; color: #777; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1.5px; }
         
+        /* Сетка намазов */
         .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .item { background: rgba(255,255,255,0.03); border-radius: 22px; padding: 20px; border: 1px solid rgba(255,255,255,0.06); transition: all 0.25s; cursor: pointer; -webkit-user-select: none; user-select: none; }
         .item:hover { background: rgba(255,255,255,0.06); border-color: rgba(243,217,177,0.3); }
         .item .name { font-size: 13px; color: #777; margin-bottom: 8px; font-weight: 500; }
         .item .time { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+        .item .time-end { font-size: 11px; color: #555; margin-top: 4px; font-weight: 500; }
         .item.current { border-color: rgba(243,217,177,0.5); background: rgba(243,217,177,0.05); }
         .item.current .name { color: #f3d9b1; }
         
@@ -47,60 +59,36 @@
         .zikr-container { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 65vh; text-align: center; padding: 20px 0; }
         .zikr-step-indicator { font-size: 14px; color: #777; margin-bottom: 20px; }
         .zikr-step-indicator b { color: #f3d9b1; }
-        
-        .zikr-text-card { 
-            background: rgba(255,255,255,0.03); 
-            border-radius: 24px; 
-            padding: 24px; 
-            width: 100%; 
-            min-height: 200px;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            margin-bottom: 20px;
-            border: 1px solid rgba(255,255,255,0.06);
-        }
+        .zikr-text-card { background: rgba(255,255,255,0.03); border-radius: 24px; padding: 24px; width: 100%; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.06); }
         .zikr-arabic { font-size: 28px; color: #f3d9b1; font-family: 'Amiri', serif; line-height: 1.6; margin-bottom: 12px; }
         .zikr-transcription { font-size: 16px; color: #ddd; line-height: 1.5; margin-bottom: 12px; }
         .zikr-translate { font-size: 15px; color: #aaa; line-height: 1.5; font-style: italic; }
-        
         .zikr-lang-buttons { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; justify-content: center; }
         .lang-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #777; padding: 8px 16px; border-radius: 12px; font-size: 13px; cursor: pointer; transition: all 0.2s; }
         .lang-btn.active { background: rgba(243,217,177,0.1); border-color: rgba(243,217,177,0.5); color: #f3d9b1; font-weight: 600; }
-        
-        /* Счетчик (только для тасбиха) */
-        .zikr-counter-big { 
-            width: 200px; height: 200px; border-radius: 50%; 
-            background: linear-gradient(135deg, rgba(243,217,177,0.1) 0%, rgba(243,217,177,0.02) 100%); 
-            border: 4px solid rgba(243,217,177,0.3); 
-            display: flex; flex-direction: column; align-items: center; justify-content: center; 
-            cursor: pointer; transition: all 0.1s; position: relative;
-            box-shadow: 0 0 40px rgba(243,217,177,0.05);
-            -webkit-tap-highlight-color: transparent;
-            margin-bottom: 24px;
-        }
+        .zikr-counter-big { width: 200px; height: 200px; border-radius: 50%; background: linear-gradient(135deg, rgba(243,217,177,0.1) 0%, rgba(243,217,177,0.02) 100%); border: 4px solid rgba(243,217,177,0.3); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.1s; position: relative; box-shadow: 0 0 40px rgba(243,217,177,0.05); margin-bottom: 24px; }
         .zikr-counter-big:active { transform: scale(0.95); border-color: rgba(243,217,177,0.8); background: rgba(243,217,177,0.15); }
         .zikr-counter-big .count { font-size: 56px; font-weight: 800; color: #f3d9b1; line-height: 1; }
         .zikr-counter-big .target { font-size: 14px; color: #777; margin-top: 8px; }
         .zikr-counter-big .tap-hint { font-size: 10px; color: #555; position: absolute; bottom: 25px; text-transform: uppercase; letter-spacing: 1px; }
-
         .zikr-next-btn { background: linear-gradient(135deg, #f3d9b1 0%, #d4b483 100%); color: #1a1a1a; border: none; border-radius: 18px; padding: 16px 32px; font-size: 16px; font-weight: 700; cursor: pointer; width: 100%; box-shadow: 0 12px 32px rgba(243,217,177,0.2); margin-bottom: 12px; }
         .zikr-reset-btn { background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #777; padding: 12px 20px; border-radius: 14px; cursor: pointer; font-size: 13px; width: 100%; }
         
-        /* Остальное */
+        /* ИГРА */
         .game-card { background: rgba(255,255,255,0.03); border-radius: 24px; padding: 24px; border: 1px solid rgba(255,255,255,0.06); text-align: center; }
         .game-title { font-size: 20px; font-weight: 700; color: #f3d9b1; margin-bottom: 8px; }
         .game-subtitle { font-size: 14px; color: #777; margin-bottom: 24px; }
         .game-start-btn { background: linear-gradient(135deg, #f3d9b1 0%, #d4b483 100%); color: #1a1a1a; border: none; border-radius: 18px; padding: 16px 32px; font-size: 16px; font-weight: 700; cursor: pointer; width: 100%; box-shadow: 0 12px 32px rgba(243,217,177,0.2); }
-        
         .quiz-q { font-size: 18px; font-weight: 600; margin-bottom: 20px; line-height: 1.4; }
         .quiz-opt { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 16px; margin-bottom: 10px; cursor: pointer; text-align: left; font-size: 15px; transition: all 0.2s; }
         .quiz-opt:hover { background: rgba(243,217,177,0.1); border-color: rgba(243,217,177,0.5); }
         .quiz-opt.correct { background: rgba(76, 175, 80, 0.2); border-color: #4CAF50; }
         .quiz-opt.wrong { background: rgba(244, 67, 54, 0.2); border-color: #F44336; }
-        
         .score-row { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 14px; color: #aaa; }
         .score-row span { font-weight: 700; color: #f3d9b1; }
         .turn-indicator { text-align: center; font-size: 16px; font-weight: 600; color: #f3d9b1; margin-bottom: 16px; }
 
+        /* Коран */
         .surah-list { display: flex; flex-direction: column; gap: 8px; }
         .surah-item { background: rgba(255,255,255,0.03); border-radius: 18px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; border: 1px solid rgba(255,255,255,0.06); transition: all 0.25s; gap: 10px; }
         .surah-item:hover { background: rgba(243,217,177,0.06); border-color: rgba(243,217,177,0.3); transform: translateX(4px); }
@@ -110,13 +98,15 @@
         .surah-item .play-icon { color: #f3d9b1; cursor: pointer; padding: 4px; border-radius: 50%; transition: background 0.2s; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
         .surah-item .play-icon:hover { background: rgba(243,217,177,0.15); }
         
-        .player { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(0); width: calc(100% - 32px); max-width: 400px; background: rgba(20,20,20,0.95); backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.1); border-radius: 22px; padding: 14px 18px; display: flex; flex-direction: row; align-items: center; justify-content: space-between; z-index: 99; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s; box-shadow: 0 20px 50px rgba(0,0,0,0.6); touch-action: pan-y; opacity: 1; }
+        /* МИНИ-ПЛЕЕР */
+        .player { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(0); width: calc(100% - 32px); max-width: 400px; background: rgba(20,20,20,0.95); backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.1); border-radius: 22px; padding: 14px 18px; display: flex; flex-direction: row; align-items: center; justify-content: space-between; z-index: 99; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s; box-shadow: 0 20px 50px rgba(0,0,0,0.6); touch-action: pan-y; opacity: 1; cursor: pointer; }
         .player.hidden { transform: translateX(-150%) translateY(0); opacity: 0; pointer-events: none; }
         .player .player-content { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
-        .player .info { font-size: 12px; color: #777; }
+        .player .info { font-size: 12px; color: #777; pointer-events: none; }
         .player .info b { color: #f3d9b1; display: block; font-size: 13px; margin-top: 2px; }
-        .player audio { width: 160px; height: 32px; }
+        .player audio { display: none; }
 
+        /* ТАББАР */
         .tabbar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: calc(100% - 40px); max-width: 380px; background: rgba(18, 18, 18, 0.85); backdrop-filter: blur(25px) saturate(180%); -webkit-backdrop-filter: blur(25px) saturate(180%); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 28px; display: flex; justify-content: space-around; align-items: center; height: 76px; z-index: 100; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1); padding: 0 8px; }
         .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #555; font-size: 10px; font-weight: 600; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); gap: 5px; height: 60px; border-radius: 20px; position: relative; }
         .tab svg { width: 24px; height: 24px; transition: all 0.3s; stroke-linecap: round; stroke-linejoin: round; }
@@ -138,13 +128,18 @@
         .radio-option.active { border-color: rgba(243,217,177,0.5); background: rgba(243,217,177,0.08); color: #f3d9b1; }
         .save-btn { background: linear-gradient(135deg, #f3d9b1 0%, #d4b483 100%); color: #1a1a1a; border: none; border-radius: 18px; padding: 17px; font-size: 15px; font-weight: 700; width: 100%; cursor: pointer; margin-top: 8px; box-shadow: 0 12px 32px rgba(243,217,177,0.2); transition: transform 0.2s; }
         .save-btn:active { transform: scale(0.98); }
+        
+        /* Страница суры */
+        .surah-view-options { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+        .surah-mode-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #777; padding: 10px 14px; border-radius: 12px; font-size: 13px; cursor: pointer; transition: all 0.2s; flex: 1; text-align: center; }
+        .surah-mode-btn.active { background: rgba(243,217,177,0.1); border-color: rgba(243,217,177,0.5); color: #f3d9b1; font-weight: 600; }
+        .surah-mode-btn:hover:not(.active) { background: rgba(255,255,255,0.08); color: #fff; }
         .ayah-card { background: rgba(255,255,255,0.03); border-radius: 20px; padding: 20px; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.05); }
         .ayah-card .arabic { font-size: 26px; line-height: 1.8; text-align: right; direction: rtl; color: #f3d9b1; font-family: 'Amiri', 'Traditional Arabic', serif; margin-bottom: 12px; }
-        .ayah-card .russian { font-size: 14px; line-height: 1.6; color: #aaa; }
+        .ayah-card .transliteration { font-size: 15px; line-height: 1.6; color: #ccc; margin-bottom: 8px; }
+        .ayah-card .russian { font-size: 14px; line-height: 1.6; color: #aaa; font-style: italic; }
         .ayah-card .number { font-size: 11px; color: #555; margin-top: 8px; }
         .back-btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #f3d9b1; border-radius: 14px; padding: 12px 20px; font-size: 14px; cursor: pointer; margin-bottom: 20px; }
-        .translate-btn { background: rgba(243,217,177,0.1); border: 1px solid rgba(243,217,177,0.2); color: #f3d9b1; border-radius: 14px; padding: 12px 20px; font-size: 14px; cursor: pointer; margin-bottom: 16px; width: 100%; transition: opacity 0.2s; }
-        .translate-btn:disabled { opacity: 0.4; cursor: not-allowed; }
         .loading { text-align: center; padding: 40px 20px; color: #777; font-size: 14px; }
         .loading::after { content: '...'; animation: dots 1.5s infinite; }
         @keyframes dots { 0%,20% { content: '.'; } 40% { content: '..'; } 60%,100% { content: '...'; } }
@@ -153,6 +148,7 @@
         .placeholder-card h3 { font-size: 18px; margin-bottom: 8px; color: #f3d9b1; }
         .placeholder-card p { font-size: 14px; color: #777; line-height: 1.6; }
         
+        /* МОДАЛКА НАМАЗА */
         .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); z-index: 200; display: none; opacity: 0; transition: opacity 0.3s ease; align-items: center; justify-content: center; padding: 20px; }
         .modal-overlay.active { display: flex; opacity: 1; }
         .modal-content { background: #1c1c1c; border-radius: 28px; padding: 28px 24px; width: 100%; max-width: 360px; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 30px 60px rgba(0,0,0,0.6); transform: scale(0.95) translateY(15px); opacity: 0; transition: transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.35s ease; }
@@ -163,11 +159,74 @@
         .close-modal { margin-top: 24px; width: 100%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 14px; border-radius: 14px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
         .close-modal:hover { background: rgba(255,255,255,0.1); }
         
+        /* НОВЫЙ КРАСИВЫЙ ПЛЕЕР (Fullscreen) */
+        .player-modal { 
+            position: fixed; inset: 0; 
+            background: linear-gradient(180deg, #1a1a1a 0%, #0a0a0a 100%);
+            z-index: 300; display: flex; flex-direction: column; 
+            padding: 40px 24px 30px; 
+            transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); 
+            overflow: hidden;
+        }
+        .player-modal.active { transform: translateY(0); }
+        
+        .player-modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .player-modal-close { background: rgba(255,255,255,0.1); border: none; width: 40px; height: 40px; border-radius: 50%; color: #fff; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
+        .player-modal-close:active { background: rgba(255,255,255,0.2); }
+        
+        .player-cover { 
+            width: 240px; height: 240px; 
+            background: linear-gradient(135deg, rgba(243,217,177,0.2) 0%, rgba(212,180,131,0.05) 100%);
+            border-radius: 50%; 
+            margin: 0 auto 30px; 
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 20px 60px rgba(243,217,177,0.15);
+            position: relative;
+        }
+        .player-cover svg { width: 120px; height: 120px; fill: #f3d9b1; opacity: 0.8; }
+        
+        .player-info { text-align: center; margin-bottom: 30px; }
+        .player-title { font-size: 24px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+        .player-reciter { font-size: 16px; color: #777; }
+        
+        .player-progress-container { width: 100%; margin-bottom: 20px; }
+        .player-time-row { display: flex; justify-content: space-between; font-size: 12px; color: #777; margin-bottom: 8px; }
+        .player-progress-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; cursor: pointer; position: relative; }
+        .player-progress-fill { height: 100%; background: #f3d9b1; border-radius: 3px; width: 0%; position: relative; transition: width 0.1s linear; }
+        .player-progress-fill::after { content: ''; position: absolute; right: -6px; top: -3px; width: 12px; height: 12px; background: #fff; border-radius: 50%; box-shadow: 0 0 10px rgba(243,217,177,0.5); }
+
+        .player-controls { display: flex; justify-content: center; align-items: center; gap: 30px; margin-bottom: 30px; }
+        .player-btn { background: none; border: none; color: #fff; font-size: 30px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.1s; }
+        .player-btn:active { transform: scale(0.9); }
+        .player-btn.play-pause { width: 80px; height: 80px; background: #f3d9b1; border-radius: 50%; color: #1a1a1a; font-size: 36px; box-shadow: 0 10px 30px rgba(243,217,177,0.3); }
+        .player-btn.play-pause:active { transform: scale(0.95); background: #e5c596; }
+        
+        .player-volume-control { display: flex; align-items: center; gap: 15px; justify-content: center; margin-top: auto; padding-top: 10px; }
+        .player-volume-control span { font-size: 18px; color: #777; }
+        .volume-slider { width: 150px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; -webkit-appearance: none; outline: none; }
+        .volume-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; background: #f3d9b1; border-radius: 50%; cursor: pointer; }
+        
         ::-webkit-scrollbar { width: 0; }
     </style>
 </head>
 <body>
+    <!-- Экран загрузки -->
+    <div id="loading-screen">
+        <div class="loading-logo">
+            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <path d="M 50 15 C 30 15 15 30 15 50 C 15 70 30 85 50 85 C 40 75 35 62 35 50 C 35 38 40 25 50 15 Z" />
+                <line x1="35" y1="5" x2="30" y2="12" stroke="#f3d9b1" stroke-width="3" stroke-linecap="round"/>
+                <line x1="50" y1="2" x2="50" y2="10" stroke="#f3d9b1" stroke-width="3" stroke-linecap="round"/>
+                <line x1="65" y1="5" x2="70" y2="12" stroke="#f3d9b1" stroke-width="3" stroke-linecap="round"/>
+                <path d="M 85 70 Q 85 80 95 80 Q 85 80 85 90 Q 85 80 75 80 Q 85 80 85 70 Z" />
+            </svg>
+        </div>
+        <div class="loading-text">AL-HIDAYA</div>
+        <div class="loading-sub">Ассаляму алейкум! Добро пожаловать.</div>
+    </div>
+
     <div class="app">
+        <!-- Намаз -->
         <div class="page active" id="page-prayer">
             <div class="header-row">
                 <div class="brand">
@@ -189,84 +248,73 @@
                     {% for c in cities %}<option value="{{ c }}" {% if c == current_city %}selected{% endif %}>{{ c }}</option>{% endfor %}
                 </select>
             </div>
+            
             <div class="next-card" id="next-card">
                 <div class="label">Следующий намаз</div>
                 <div class="name" id="next-name">—</div>
                 <div class="time" id="next-time">—</div>
                 <div class="countdown" id="countdown">—</div>
             </div>
+
             <div class="section-title">Все намазы</div>
             <div class="grid" id="prayer-grid">
                 {% for name, time in times.items() %}
-                <div class="item" data-name="{{ name }}" data-time="{{ time }}" ondblclick="openPrayerInfo('{{ name }}', '{{ time }}')">
+                <div class="item" data-name="{{ name }}" data-time="{{ time }}" ondblclick="openPrayerInfo('{{ name }}', '{{ time.start if time is mapping else time }}')">
                     <div class="name">{{ name }}</div>
-                    <div class="time">{{ time }}</div>
+                    <div class="time">{{ time.start if time is mapping else time }}</div>
+                    {% if time is mapping and time.end %}
+                        <div class="time-end">до {{ time.end }}</div>
+                    {% endif %}
                 </div>
                 {% endfor %}
             </div>
         </div>
 
-        <!-- ЗИКР -->
+        <!-- Зикр -->
         <div class="page" id="page-zikr">
             <div class="header-row">
                 <div class="brand"><div class="brand-icon" style="background:none; box-shadow:none;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f3d9b1" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div><div class="brand-text"><h1 style="border:none; padding:0; color:#fff; font-size:22px; text-transform: uppercase;">ЗИКР</h1><span>После намаза</span></div></div>
             </div>
-
-            <div class="zikr-container" id="zikr-container">
-                <!-- JS заполнит это -->
-            </div>
+            <div class="zikr-container" id="zikr-container"></div>
         </div>
 
-        <!-- ИГРА -->
+        <!-- Игра -->
         <div class="page" id="page-game">
             <div class="header-row">
                 <div class="brand"><div class="brand-icon" style="background:none; box-shadow:none;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f3d9b1" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></div><div class="brand-text"><h1 style="border:none; padding:0; color:#fff; font-size:22px; text-transform: uppercase;">ИГРА</h1><span>Викторина</span></div></div>
             </div>
-
             <div id="game-start" class="game-card">
                 <div class="game-title">Исламская викторина</div>
                 <div class="game-subtitle">Проверь свои знания! Игра на двоих.</div>
-                
                 <div style="margin-bottom: 20px;">
                     <div style="font-size: 14px; color: #aaa; margin-bottom: 8px;">Количество вопросов:</div>
                     <select id="game-rounds" style="width:100%; background: rgba(30,30,30,0.7); color: #f3d9b1; border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 12px; font-size: 14px; outline: none; cursor: pointer;">
                         <option value="5">5 вопросов</option>
                         <option value="10" selected>10 вопросов</option>
                         <option value="20">20 вопросов</option>
-                        <option value="30">30 вопросов</option>
-                        <option value="50">Все 50 вопросов</option>
+                        <option value="50">50 вопросов</option>
+                        <option value="60">Все 60 вопросов</option>
                     </select>
                 </div>
-
                 <button class="game-start-btn" onclick="startGame()">Начать игру</button>
             </div>
-
             <div id="game-quiz" style="display: none;">
-                <div class="score-row">
-                    <div>Игрок 1: <span id="score-1">0</span></div>
-                    <div>Игрок 2: <span id="score-2">0</span></div>
-                </div>
+                <div class="score-row"><div>Игрок 1: <span id="score-1">0</span></div><div>Игрок 2: <span id="score-2">0</span></div></div>
                 <div class="turn-indicator" id="turn-indicator">Ход Игрока 1</div>
-                <div class="game-card">
-                    <div class="quiz-q" id="quiz-question">—</div>
-                    <div id="quiz-options"></div>
-                </div>
+                <div class="game-card"><div class="quiz-q" id="quiz-question">—</div><div id="quiz-options"></div></div>
                 <div style="text-align:center; margin-top: 20px; color: #777; font-size: 14px;" id="question-counter">Вопрос 1 из 10</div>
             </div>
-
             <div id="game-result" style="display: none;">
                 <div class="game-card">
                     <div class="game-title">Игра окончена!</div>
                     <div style="font-size: 48px; margin: 20px 0;" id="winner-text">Победила дружба!</div>
-                    <div class="score-row" style="justify-content: center; gap: 40px;">
-                        <div>Игрок 1: <span id="final-score-1">0</span></div>
-                        <div>Игрок 2: <span id="final-score-2">0</span></div>
-                    </div>
+                    <div class="score-row" style="justify-content: center; gap: 40px;"><div>Игрок 1: <span id="final-score-1">0</span></div><div>Игрок 2: <span id="final-score-2">0</span></div></div>
                     <button class="game-start-btn" onclick="resetGame()" style="margin-top: 30px;">Играть снова</button>
                 </div>
             </div>
         </div>
 
+        <!-- Коран -->
         <div class="page" id="page-quran">
             <div class="header-row">
                 <div class="brand"><div class="brand-icon" style="background:none; box-shadow:none;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f3d9b1" stroke-width="1.5"><path d="M4 19.5C4 18.1193 5.11929 17 6.5 17H20V3H6.5C5.11929 3 4 4.11929 4 5.5V19.5Z"/><path d="M4 19.5C4 20.8807 5.11929 22 6.5 22H20V17"/></svg></div><div class="brand-text"><h1 style="border:none; padding:0; color:#fff; font-size:22px;">КОРАН</h1><span>114 сур</span></div></div>
@@ -288,6 +336,7 @@
             </div>
         </div>
 
+        <!-- Знания -->
         <div class="page" id="page-knowledge">
             <div class="header-row">
                 <div class="brand"><div class="brand-icon" style="background:none; box-shadow:none;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f3d9b1" stroke-width="1.5"><path d="M6 3H15C16.1046 3 17 3.89543 17 5V19C17 20.1046 17.8954 21 19 21H8C6.89543 21 6 20.1046 6 19V3Z"/><path d="M10 7H13"/><path d="M10 11H15"/><path d="M10 15H15"/></svg></div><div class="brand-text"><h1 style="border:none; padding:0; color:#fff; font-size:22px;">ЗНАНИЯ</h1><span>Хадисы и истории</span></div></div>
@@ -299,6 +348,7 @@
             </div>
         </div>
 
+        <!-- Настройки -->
         <div class="page" id="page-settings">
             <div class="header-row">
                 <div class="brand"><div class="brand-icon" style="background:none; box-shadow:none;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f3d9b1" stroke-width="1.5"><path d="M18 8A6 6 0 0 0 6 8C0 7-3 9-3 9H21S18 7 18 8Z" stroke-linejoin="round"/><path d="M10.3 21A1.94 1.94 0 0 0 14 21"/></svg></div><div class="brand-text"><h1 style="border:none; padding:0; color:#fff; font-size:22px;">УВЕДОМЛЕНИЯ</h1><span>Настройки</span></div></div>
@@ -321,16 +371,73 @@
             <button class="save-btn" onclick="saveSettings()">Включить уведомления</button>
         </div>
 
+        <!-- Текст суры -->
         <div class="page" id="page-surah-text">
             <button class="back-btn" onclick="goBack()">← Назад к списку</button>
             <div class="header-row">
                 <div class="brand"><div class="brand-icon" style="background:none; box-shadow:none;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f3d9b1" stroke-width="1.5"><path d="M4 19.5C4 18.1193 5.11929 17 6.5 17H20V3H6.5C5.11929 3 4 4.11929 4 5.5V19.5Z"/><path d="M4 19.5C4 20.8807 5.11929 22 6.5 22H20V17"/></svg></div><div class="brand-text"><h1 id="surah-title" style="border:none; padding:0; color:#fff; font-size:22px;">—</h1><span id="surah-subtitle">—</span></div></div>
             </div>
-            <button class="translate-btn" id="translate-btn" onclick="toggleTranslation()" disabled>Показать перевод</button>
+            <div class="surah-view-options">
+                <button class="surah-mode-btn active" onclick="setSurahMode('arabic')" id="btn-mode-arabic">Арабский</button>
+                <button class="surah-mode-btn" onclick="setSurahMode('transliteration')" id="btn-mode-translit">Транскрипция</button>
+                <button class="surah-mode-btn" onclick="setSurahMode('russian')" id="btn-mode-translate">Перевод</button>
+            </div>
             <div id="ayahs-container"><div class="loading">Загрузка</div></div>
         </div>
     </div>
 
+    <!-- МИНИ-ПЛЕЕР -->
+    <div class="player hidden" id="player" ondblclick="openPlayerModal()">
+        <div class="player-content">
+            <div class="info">Играет <b id="player-title">—</b></div>
+            <audio id="audio"></audio>
+        </div>
+    </div>
+
+    <!-- КРАСИВЫЙ ПОЛНОЭКРАННЫЙ ПЛЕЕР -->
+    <div class="player-modal" id="player-modal">
+        <div class="player-modal-header">
+            <button class="player-modal-close" onclick="closePlayerModal()">↓</button>
+        </div>
+        
+        <div class="player-cover">
+            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <path d="M 50 15 C 30 15 15 30 15 50 C 15 70 30 85 50 85 C 40 75 35 62 35 50 C 35 38 40 25 50 15 Z" />
+                <line x1="35" y1="5" x2="30" y2="12" stroke="#f3d9b1" stroke-width="3" stroke-linecap="round"/>
+                <line x1="50" y1="2" x2="50" y2="10" stroke="#f3d9b1" stroke-width="3" stroke-linecap="round"/>
+                <line x1="65" y1="5" x2="70" y2="12" stroke="#f3d9b1" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+        </div>
+        
+        <div class="player-info">
+            <div class="player-title" id="modal-player-title">—</div>
+            <div class="player-reciter" id="modal-player-reciter">—</div>
+        </div>
+
+        <div class="player-progress-container">
+            <div class="player-time-row">
+                <span id="current-time">0:00</span>
+                <span id="total-time">0:00</span>
+            </div>
+            <div class="player-progress-bar" id="progress-bar" onclick="seekAudio(event)">
+                <div class="player-progress-fill" id="progress-fill"></div>
+            </div>
+        </div>
+
+        <div class="player-controls">
+            <button class="player-btn" onclick="seekBackward()">⏪</button>
+            <button class="player-btn play-pause" id="play-pause-btn" onclick="togglePlay()">▶</button>
+            <button class="player-btn" onclick="seekForward()">⏩</button>
+        </div>
+
+        <div class="player-volume-control">
+            <span>🔈</span>
+            <input type="range" class="volume-slider" id="volume-slider" min="0" max="1" step="0.05" value="1" oninput="changeVolume(this.value)">
+            <span>🔊</span>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА НАМАЗА -->
     <div class="modal-overlay" id="prayer-modal" onclick="closeModal(event)">
         <div class="modal-content" onclick="event.stopPropagation()">
             <div class="modal-title" id="modal-prayer-name">—</div>
@@ -340,13 +447,7 @@
         </div>
     </div>
 
-    <div class="player hidden" id="player">
-        <div class="player-content">
-            <div class="info">Играет <b id="player-title">—</b></div>
-            <audio id="audio" controls></audio>
-        </div>
-    </div>
-
+    <!-- НИЖНЕЕ МЕНЮ -->
     <div class="tabbar">
         <div class="tab active" data-page="prayer">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2C12 2 8 6 8 10C8 12 9 13.5 10 14.5V21H14V14.5C15 13.5 16 12 16 10C16 6 12 2 12 2Z"/><path d="M4 21V13C4 13 3 14 2 14V21H4Z"/><path d="M20 21V13C20 13 21 14 22 14V21H20Z"/><path d="M2 21H22"/></svg>
@@ -378,8 +479,14 @@
         const prayerInfoData = {{ prayer_info | tojson }};
         const quizQuestions = {{ questions | tojson }};
         const zikrSteps = {{ zikr_steps | tojson }};
+        const audio = document.getElementById('audio');
 
-        // === МОДАЛКА НАМАЗА ===
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.getElementById('loading-screen').classList.add('hidden');
+            }, 1500);
+        });
+
         function openPrayerInfo(name, time) {
             document.getElementById('modal-prayer-name').textContent = name;
             document.getElementById('modal-prayer-time').textContent = "Время: " + time;
@@ -391,9 +498,8 @@
             document.getElementById('prayer-modal').classList.remove('active');
         }
 
-        // === НАВИГАЦИЯ ===
-        let currentReciter = "Мишари Рашид";
-        let showTranslation = false;
+        let currentReciter = "Мухаммад Аль Лухайдан";
+        let currentSurahMode = "arabic"; 
         let currentSurahData = null;
         let currentSurahNum = null;
         let currentSurahTitle = null;
@@ -412,14 +518,10 @@
                 document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
                 tab.classList.add('active');
                 document.getElementById('page-' + tab.dataset.page).classList.add('active');
-                
-                if(tab.dataset.page === 'zikr') {
-                    renderZikrStep();
-                }
+                if(tab.dataset.page === 'zikr') renderZikrStep();
             });
         });
 
-        // === СУРЫ ===
         function handleSurahClick(event, num, title) {
             if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; openSurah(num, title); }
             else { clickTimer = setTimeout(() => { clickTimer = null; playSurahAudio(num, title); }, 250); }
@@ -435,12 +537,10 @@
             document.getElementById('surah-title').textContent = title;
             document.getElementById('surah-subtitle').textContent = 'Загрузка...';
             document.getElementById('ayahs-container').innerHTML = '<div class="loading">Загрузка</div>';
-            document.getElementById('translate-btn').disabled = true;
+            setSurahMode('arabic', true);
 
             if (surahCache[num]) {
-                currentSurahData = surahCache[num]; showTranslation = false;
-                document.getElementById('translate-btn').textContent = 'Показать перевод';
-                document.getElementById('translate-btn').disabled = false;
+                currentSurahData = surahCache[num];
                 renderAyahs(); document.getElementById('surah-subtitle').textContent = currentSurahData.englishName;
                 return;
             }
@@ -451,15 +551,21 @@
                 const data = await res.json();
                 if (myRequestId !== requestId) return;
                 currentSurahData = data; surahCache[num] = data;
-                showTranslation = false;
-                document.getElementById('translate-btn').textContent = 'Показать перевод';
-                document.getElementById('translate-btn').disabled = false;
                 renderAyahs(); document.getElementById('surah-subtitle').textContent = data.englishName;
             } catch (e) {
                 if (myRequestId !== requestId) return;
                 document.getElementById('surah-subtitle').textContent = 'Ошибка загрузки';
                 document.getElementById('ayahs-container').innerHTML = '<div class="loading">Ошибка. Попробуйте снова.</div>';
             }
+        }
+
+        function setSurahMode(mode, skipRender = false) {
+            currentSurahMode = mode;
+            document.querySelectorAll('.surah-mode-btn').forEach(btn => btn.classList.remove('active'));
+            if (mode === 'arabic') document.getElementById('btn-mode-arabic').classList.add('active');
+            else if (mode === 'transliteration') document.getElementById('btn-mode-translit').classList.add('active');
+            else if (mode === 'russian') document.getElementById('btn-mode-translate').classList.add('active');
+            if (!skipRender) renderAyahs();
         }
 
         function renderAyahs() {
@@ -469,19 +575,13 @@
             currentSurahData.ayahs.forEach(ayah => {
                 const card = document.createElement('div');
                 card.className = 'ayah-card';
-                card.innerHTML = `
-                    <div class="arabic">${ayah.arabic}</div>
-                    ${showTranslation ? `<div class="russian">${ayah.russian}</div>` : ''}
-                    <div class="number">Аят ${ayah.number}</div>
-                `;
+                let html = '';
+                if (currentSurahMode === 'arabic') html = `<div class="arabic">${ayah.arabic}</div>`;
+                else if (currentSurahMode === 'transliteration') html = `<div class="transliteration">${ayah.transliteration}</div>`;
+                else if (currentSurahMode === 'russian') html = `<div class="russian">${ayah.russian}</div>`;
+                card.innerHTML = `${html}<div class="number">Аят ${ayah.number}</div>`;
                 container.appendChild(card);
             });
-        }
-
-        function toggleTranslation() {
-            showTranslation = !showTranslation;
-            document.getElementById('translate-btn').textContent = showTranslation ? 'Скрыть перевод' : 'Показать перевод';
-            renderAyahs();
         }
 
         function goBack() {
@@ -493,9 +593,11 @@
 
         // === ПЛЕЕР ===
         const playerEl = document.getElementById('player');
+        const playerModal = document.getElementById('player-modal');
         let startX = 0, currentX = 0;
         function showPlayer() { playerEl.classList.remove('hidden'); }
         function hidePlayer() { playerEl.classList.add('hidden'); }
+        
         playerEl.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; });
         playerEl.addEventListener('touchmove', (e) => {
             currentX = e.touches[0].clientX;
@@ -507,16 +609,75 @@
             if (diff < -80) hidePlayer();
             playerEl.style.transform = ''; startX = 0; currentX = 0;
         });
+
+        function openPlayerModal() {
+            if (audio.src) {
+                playerModal.classList.add('active');
+                updatePlayPauseIcon();
+            }
+        }
+        function closePlayerModal() { playerModal.classList.remove('active'); }
+
         async function playSurahAudio(num, title) {
             const res = await fetch('/audio/' + num + '?reciter=' + encodeURIComponent(currentReciter));
             const data = await res.json();
-            const audio = document.getElementById('audio');
             document.getElementById('player-title').textContent = title + ' — ' + currentReciter;
-            audio.src = data.url; audio.play(); showPlayer();
+            document.getElementById('modal-player-title').textContent = title;
+            document.getElementById('modal-player-reciter').textContent = currentReciter;
+            audio.src = data.url; 
+            audio.play(); 
+            showPlayer();
+            updatePlayPauseIcon();
         }
 
+        function togglePlay() {
+            if (audio.paused) audio.play(); else audio.pause();
+            updatePlayPauseIcon();
+        }
+
+        function updatePlayPauseIcon() {
+            const btn = document.getElementById('play-pause-btn');
+            btn.textContent = audio.paused ? '▶' : '⏸';
+        }
+
+        function seekAudio(event) {
+            const bar = document.getElementById('progress-bar');
+            const rect = bar.getBoundingClientRect();
+            const clickX = event.clientX - rect.left;
+            const percent = clickX / rect.width;
+            if (audio.duration) audio.currentTime = percent * audio.duration;
+        }
+
+        function seekBackward() { audio.currentTime = Math.max(0, audio.currentTime - 10); }
+        function seekForward() { audio.currentTime = Math.min(audio.duration, audio.currentTime + 10); }
+        function changeVolume(val) { audio.volume = val; }
+
+        audio.addEventListener('timeupdate', () => {
+            if (audio.duration) {
+                const percent = (audio.currentTime / audio.duration) * 100;
+                document.getElementById('progress-fill').style.width = percent + '%';
+                const curMin = Math.floor(audio.currentTime / 60);
+                const curSec = Math.floor(audio.currentTime % 60);
+                document.getElementById('current-time').textContent = curMin + ':' + (curSec < 10 ? '0' : '') + curSec;
+            }
+        });
+
+        audio.addEventListener('loadedmetadata', () => {
+            if (audio.duration) {
+                const totMin = Math.floor(audio.duration / 60);
+                const totSec = Math.floor(audio.duration % 60);
+                document.getElementById('total-time').textContent = totMin + ':' + (totSec < 10 ? '0' : '') + totSec;
+            }
+        });
+
+        audio.addEventListener('play', updatePlayPauseIcon);
+        audio.addEventListener('pause', updatePlayPauseIcon);
+
         // === НАМАЗ ===
-        const prayerData = { {% for name, time in times.items() %}"{{ name }}": "{{ time }}",{% endfor %} };
+        const prayerData = {};
+        {% for name, time in times.items() %}
+            prayerData["{{ name }}"] = "{{ time.start if time is mapping else time }}";
+        {% endfor %}
         const prayerOrder = ["Фаджр", "Зухр", "Аср", "Магриб", "Иша"];
         function parseTime(timeStr) { const [h, m] = timeStr.split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return d; }
         function getNextPrayer() {
@@ -538,144 +699,68 @@
         }
         updateCountdown(); setInterval(updateCountdown, 1000);
 
-        // === ЗИКР (ПОШАГОВЫЙ) ===
+        // === ЗИКР ===
         let zikrState = JSON.parse(localStorage.getItem('zikrState_v2') || '{"stepIndex": 0, "currentCount": 0}');
-        let currentLang = 'arabic'; // arabic, transcription, translate
-
-        function saveZikrState() {
-            localStorage.setItem('zikrState_v2', JSON.stringify(zikrState));
-        }
-
+        let currentLang = 'arabic';
+        function saveZikrState() { localStorage.setItem('zikrState_v2', JSON.stringify(zikrState)); }
         function renderZikrStep() {
             const container = document.getElementById('zikr-container');
             const step = zikrSteps[zikrState.stepIndex];
-
             if (!step) {
-                container.innerHTML = `
-                    <div class="zikr-step-indicator">Завершено</div>
-                    <div class="zikr-text-card">
-                        <div class="zikr-arabic" style="color: #f3d9b1;">Альхамдулиллях!</div>
-                        <div class="zikr-transcription">Вы завершили зикр после намаза. Да примет Аллах!</div>
-                    </div>
-                    <button class="zikr-reset-btn" onclick="resetZikrProgress()">Начать заново</button>
-                `;
+                container.innerHTML = `<div class="zikr-step-indicator">Завершено</div><div class="zikr-text-card"><div class="zikr-arabic" style="color: #f3d9b1;">Альхамдулиллях!</div><div class="zikr-transcription">Вы завершили зикр после намаза. Да примет Аллах!</div></div><button class="zikr-reset-btn" onclick="resetZikrProgress()">Начать заново</button>`;
                 return;
             }
-
-            // Определяем, что показывать
             let displayText = step.arabic;
             if (currentLang === 'transcription') displayText = step.transcription;
             else if (currentLang === 'translate') displayText = step.translate;
-
-            // Счетчик (только для тасбиха)
-            let counterHtml = '';
-            if (step.is_counter) {
-                counterHtml = `
-                    <div class="zikr-counter-big" onclick="incrementZikr()">
-                        <div class="count">${zikrState.currentCount}</div>
-                        <div class="target">из ${step.target}</div>
-                        <div class="tap-hint">Нажми</div>
-                    </div>
-                `;
-            }
-
-            // Кнопка "Дальше" (если не счетчик)
-            let nextBtnHtml = '';
-            if (!step.is_counter) {
-                nextBtnHtml = `<button class="zikr-next-btn" onclick="nextZikrStep()">Дальше</button>`;
-            }
-
+            let counterHtml = step.is_counter ? `<div class="zikr-counter-big" onclick="incrementZikr()"><div class="count">${zikrState.currentCount}</div><div class="target">из ${step.target}</div><div class="tap-hint">Нажми</div></div>` : '';
+            let nextBtnHtml = !step.is_counter ? `<button class="zikr-next-btn" onclick="nextZikrStep()">Дальше</button>` : '';
             container.innerHTML = `
                 <div class="zikr-step-indicator">Шаг <b>${zikrState.stepIndex + 1}</b> из ${zikrSteps.length}</div>
-                
-                <div class="zikr-text-card">
-                    <div class="${currentLang === 'arabic' ? 'zikr-arabic' : (currentLang === 'transcription' ? 'zikr-transcription' : 'zikr-translate')}">${displayText}</div>
-                </div>
-                
+                <div class="zikr-text-card"><div class="${currentLang === 'arabic' ? 'zikr-arabic' : (currentLang === 'transcription' ? 'zikr-transcription' : 'zikr-translate')}">${displayText}</div></div>
                 <div class="zikr-lang-buttons">
                     <button class="lang-btn ${currentLang === 'arabic' ? 'active' : ''}" onclick="setLang('arabic')">Арабский</button>
                     <button class="lang-btn ${currentLang === 'transcription' ? 'active' : ''}" onclick="setLang('transcription')">Чтение</button>
                     <button class="lang-btn ${currentLang === 'translate' ? 'active' : ''}" onclick="setLang('translate')">Перевод</button>
                 </div>
-
-                ${counterHtml}
-                ${nextBtnHtml}
-                
-                <button class="zikr-reset-btn" onclick="resetZikrProgress()">Сбросить прогресс</button>
-            `;
+                ${counterHtml}${nextBtnHtml}
+                <button class="zikr-reset-btn" onclick="resetZikrProgress()">Сбросить прогресс</button>`;
         }
-
-        function setLang(lang) {
-            currentLang = lang;
-            renderZikrStep();
-        }
-
-        function nextZikrStep() {
-            zikrState.stepIndex++;
-            zikrState.currentCount = 0;
-            saveZikrState();
-            renderZikrStep();
-        }
-
+        function setLang(lang) { currentLang = lang; renderZikrStep(); }
+        function nextZikrStep() { zikrState.stepIndex++; zikrState.currentCount = 0; saveZikrState(); renderZikrStep(); }
         function incrementZikr() {
             const step = zikrSteps[zikrState.stepIndex];
             if (!step || !step.is_counter) return;
-
             zikrState.currentCount++;
             if (navigator.vibrate) navigator.vibrate(10);
-
             if (zikrState.currentCount >= step.target) {
                 if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
-                zikrState.stepIndex++;
-                zikrState.currentCount = 0;
-                saveZikrState();
-                renderZikrStep();
-            } else {
-                saveZikrState();
-                renderZikrStep();
-            }
+                zikrState.stepIndex++; zikrState.currentCount = 0; saveZikrState(); renderZikrStep();
+            } else { saveZikrState(); renderZikrStep(); }
         }
+        function resetZikrProgress() { if (confirm('Начать зикр заново?')) { zikrState = {"stepIndex": 0, "currentCount": 0}; saveZikrState(); renderZikrStep(); } }
 
-        function resetZikrProgress() {
-            if (confirm('Начать зикр заново?')) {
-                zikrState = {"stepIndex": 0, "currentCount": 0};
-                saveZikrState();
-                renderZikrStep();
-            }
-        }
-
-        // === ИГРА (ВИКТОРИНА) ===
-        let currentQuestionIndex = 0;
-        let score1 = 0, score2 = 0;
-        let currentPlayer = 1;
-        let gameQuestions = [];
-        let canAnswer = true;
-
+        // === ИГРА ===
+        let currentQuestionIndex = 0, score1 = 0, score2 = 0, currentPlayer = 1, gameQuestions = [], canAnswer = true;
         function startGame() {
             const rounds = parseInt(document.getElementById('game-rounds').value);
             score1 = 0; score2 = 0; currentQuestionIndex = 0; currentPlayer = 1;
             const allShuffled = [...quizQuestions].sort(() => Math.random() - 0.5);
             gameQuestions = allShuffled.slice(0, rounds);
-            
             document.getElementById('game-start').style.display = 'none';
             document.getElementById('game-result').style.display = 'none';
             document.getElementById('game-quiz').style.display = 'block';
-            
             document.getElementById('score-1').textContent = '0';
             document.getElementById('score-2').textContent = '0';
-            
             showQuestion();
         }
-
         function showQuestion() {
             if (currentQuestionIndex >= gameQuestions.length) { endGame(); return; }
             canAnswer = true;
             const q = gameQuestions[currentQuestionIndex];
-            
             document.getElementById('turn-indicator').textContent = `Ход Игрока ${currentPlayer}`;
             document.getElementById('quiz-question').textContent = q.q;
             document.getElementById('question-counter').textContent = `Вопрос ${currentQuestionIndex + 1} из ${gameQuestions.length}`;
-            
             const optsContainer = document.getElementById('quiz-options');
             optsContainer.innerHTML = '';
             q.options.forEach((opt, index) => {
@@ -686,62 +771,44 @@
                 optsContainer.appendChild(btn);
             });
         }
-
         function checkAnswer(selectedIndex, btnEl) {
             if (!canAnswer) return;
             canAnswer = false;
             const q = gameQuestions[currentQuestionIndex];
             const isCorrect = selectedIndex === q.a;
-            
             if (isCorrect) {
                 btnEl.classList.add('correct');
                 if (currentPlayer === 1) { score1++; document.getElementById('score-1').textContent = score1; }
                 else { score2++; document.getElementById('score-2').textContent = score2; }
             } else {
                 btnEl.classList.add('wrong');
-                const opts = document.querySelectorAll('.quiz-opt');
-                opts[q.a].classList.add('correct');
+                document.querySelectorAll('.quiz-opt')[q.a].classList.add('correct');
             }
-
             if (navigator.vibrate) navigator.vibrate(isCorrect ? 50 : [100, 50, 100]);
-
             setTimeout(() => {
                 currentQuestionIndex++;
                 currentPlayer = currentPlayer === 1 ? 2 : 1;
                 showQuestion();
             }, 1500);
         }
-
         function endGame() {
             document.getElementById('game-quiz').style.display = 'none';
             document.getElementById('game-result').style.display = 'block';
             document.getElementById('final-score-1').textContent = score1;
             document.getElementById('final-score-2').textContent = score2;
-            
             const winnerText = document.getElementById('winner-text');
             if (score1 > score2) winnerText.textContent = 'Победил Игрок 1!';
             else if (score2 > score1) winnerText.textContent = 'Победил Игрок 2!';
             else winnerText.textContent = 'Ничья!';
         }
-
-        function resetGame() {
-            document.getElementById('game-result').style.display = 'none';
-            document.getElementById('game-start').style.display = 'block';
-        }
+        function resetGame() { document.getElementById('game-result').style.display = 'none'; document.getElementById('game-start').style.display = 'block'; }
 
         // === НАСТРОЙКИ ===
         let settings = JSON.parse(localStorage.getItem('notificationSettings') || '{"prayers":[],"type":"azan"}');
-        document.querySelectorAll('.toggle').forEach(t => {
-            if (settings.prayers.includes(t.dataset.prayer)) t.classList.add('on');
-        });
-        if (settings.type) {
-            document.querySelectorAll('.radio-option').forEach(r => r.classList.toggle('active', r.dataset.type === settings.type));
-        }
+        document.querySelectorAll('.toggle').forEach(t => { if (settings.prayers.includes(t.dataset.prayer)) t.classList.add('on'); });
+        if (settings.type) document.querySelectorAll('.radio-option').forEach(r => r.classList.toggle('active', r.dataset.type === settings.type));
         function togglePrayer(el) { el.classList.toggle('on'); }
-        function selectType(el) {
-            document.querySelectorAll('.radio-option').forEach(r => r.classList.remove('active'));
-            el.classList.add('active');
-        }
+        function selectType(el) { document.querySelectorAll('.radio-option').forEach(r => r.classList.remove('active')); el.classList.add('active'); }
         function saveSettings() {
             const prayers = [];
             document.querySelectorAll('.toggle.on').forEach(t => prayers.push(t.dataset.prayer));
@@ -750,13 +817,7 @@
             localStorage.setItem('notificationSettings', JSON.stringify(settings));
             alert('Настройки сохранены');
         }
-        
-        // При загрузке страницы, если вкладка зикр активна
-        document.addEventListener("DOMContentLoaded", () => {
-            if (document.getElementById('page-zikr').classList.contains('active')) {
-                renderZikrStep();
-            }
-        });
+        document.addEventListener("DOMContentLoaded", () => { if (document.getElementById('page-zikr').classList.contains('active')) renderZikrStep(); });
     </script>
 </body>
 </html>
